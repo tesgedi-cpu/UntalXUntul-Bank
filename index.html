@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+    <title>UNTALXUNTUL BANK — Digital Banking</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- ===================== GERBANG LOGIN ===================== -->
+    <div id="loginGate" class="login-overlay">
+        <div id="loginBox" class="login-card fade-up">
+            <div class="login-header">
+                <div class="bank-emblem">UB</div>
+                <div>
+                    <h1>UNTALXUNTUL BANK</h1>
+                    <p>Digital Banking &amp; Multi-Customer Cloud Gate</p>
+                </div>
+            </div>
+
+            <div id="loginAlertBox" class="login-alert hidden"></div>
+
+            <!-- Muncul otomatis bila URL server belum diisi -->
+            <div id="serverSetupBox" class="login-credentials-hint hidden" style="margin-top:0; margin-bottom:12px;">
+                <strong>Server belum terhubung.</strong> Tempel URL Web App Google Apps Script (berakhiran <span class="mono">/exec</span>):
+                <input type="url" id="serverUrlInput" class="input-dark mono" style="margin-top:8px;" placeholder="https://script.google.com/macros/s/.../exec">
+                <button type="button" class="btn-primary-login" onclick="saveServerUrl()">Simpan &amp; Hubungkan</button>
+            </div>
+
+            <div class="login-tabs">
+                <button type="button" id="tabBtnPin" class="tab-btn active" onclick="switchAuthTab('PIN')">
+                    Login Admin / Operator (PIN)
+                </button>
+                <button type="button" id="tabBtnAccount" class="tab-btn" onclick="switchAuthTab('ACCOUNT')">
+                    Login Akun (Admin / Nasabah)
+                </button>
+            </div>
+
+            <!-- TAB 1: ADMIN / OPERATOR (PIN) -->
+            <form id="formPinLogin" onsubmit="submitPinLogin(event)">
+                <div class="form-group">
+                    <label class="form-label-dark" for="opSelect">
+                        <span>Identitas Admin / Operator Bertugas *</span>
+                        <span style="color:#fcd34d;">Akses Admin Utama</span>
+                    </label>
+                    <select id="opSelect" class="select-dark" onchange="onOpSelectChange()"></select>
+                </div>
+
+                <div id="customOpGroup" class="form-group hidden">
+                    <label class="form-label-dark" for="customOpInput">Ketik Nama Lengkap Operator *</label>
+                    <input type="text" id="customOpInput" class="input-dark" maxlength="40" placeholder="Contoh: Budi Santoso / Teller 2">
+                </div>
+
+                <div class="form-group">
+                    <div class="form-label-dark">
+                        <span>PIN 6 Digit</span>
+                    </div>
+                    <div class="pin-input-wrap">
+                        <input type="password" id="pinField" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="input-dark mono" style="text-align:center; font-size:17px; font-weight:800; letter-spacing:0.35em;" placeholder="••••••" oninput="onPinTyping(this)">
+                        <button type="button" class="pin-toggle-eye" onclick="togglePinVisibility()">Lihat</button>
+                    </div>
+
+                    <div class="numpad-grid">
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('1')">1</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('2')">2</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('3')">3</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('4')">4</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('5')">5</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('6')">6</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('7')">7</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('8')">8</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('9')">9</button>
+                        <button type="button" class="numpad-btn muted" onclick="clearPinInput()">Hapus</button>
+                        <button type="button" class="numpad-btn" onclick="pressPinDigit('0')">0</button>
+                        <button type="button" class="numpad-btn muted" onclick="backspacePinInput()">⌫</button>
+                    </div>
+                </div>
+
+                <button type="submit" id="btnPinSubmit" class="btn-primary-login">
+                    Masuk sebagai Admin Utama / Operator
+                </button>
+            </form>
+
+            <!-- TAB 2: AKUN (ADMIN UTAMA / NASABAH) -->
+            <form id="formAccountLogin" class="hidden" onsubmit="submitAccountLogin(event)">
+                <div class="form-group">
+                    <label class="form-label-dark" for="loginUserId">User ID Akun</label>
+                    <input type="text" id="loginUserId" class="input-dark" placeholder="User ID" autocomplete="username" autocapitalize="none">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label-dark" for="loginUserPass">Kata Sandi (Password)</label>
+                    <input type="password" id="loginUserPass" class="input-dark" placeholder="Masukkan password" autocomplete="current-password">
+                </div>
+
+                <button type="submit" id="btnAccSubmit" class="btn-primary-login">
+                    Masuk ke Rekening
+                </button>
+
+                <div class="login-credentials-hint">
+                    Nasabah: masuk dengan User ID dan password yang diberikan Admin. Anda hanya dapat melihat rekening Anda sendiri.
+                </div>
+            </form>
+
+            <div class="login-footer-links">
+                <button type="button" class="link-btn" onclick="toggleServerSetup()">Atur URL Server</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== APLIKASI UTAMA ===================== -->
+    <div id="appShell" class="hidden">
+        <header class="navbar no-print">
+            <div class="navbar-inner">
+                <div class="nav-brand">
+                    <div class="nav-logo">UB</div>
+                    <div>
+                        <div class="nav-title">UNTALXUNTUL BANK</div>
+                        <div class="nav-subtitle">Sistem Perbankan Digital &amp; Rekening Koran Elektronik</div>
+                    </div>
+                </div>
+
+                <div class="nav-right">
+                    <div id="cloudStatusBadge" class="cloud-pill local" onclick="manualSync()" title="Klik untuk memuat ulang data dari server">
+                        <span class="status-dot"></span>
+                        <span id="cloudStatusLabel">Belum terhubung</span>
+                    </div>
+
+                    <button type="button" id="btnSyncCloudNow" class="nav-action-btn" onclick="manualSync()">
+                        Segarkan
+                    </button>
+
+                    <div id="activeSessionBadge" class="session-pill admin">
+                        <span class="status-dot"></span>
+                        <span id="activeSessionLabel">-</span>
+                    </div>
+
+                    <button type="button" id="btnNavManageCustomers" class="nav-action-btn" onclick="openManageCustomersModal()">
+                        Kelola Nasabah
+                    </button>
+
+                    <button type="button" id="btnNavSecurity" class="nav-action-btn" onclick="openSecurityModal()">
+                        Keamanan
+                    </button>
+
+                    <button type="button" class="nav-action-btn logout" onclick="logoutUser()">
+                        Keluar / Kunci
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Bar Admin: pilih nasabah aktif -->
+        <div id="adminPortfolioBar" class="admin-switcher-bar no-print hidden">
+            <div class="admin-switcher-inner">
+                <div class="switcher-left">
+                    <span class="crown-tag">Admin Utama</span>
+                    <label for="customerSwitcherSelect" style="font-size:11.5px; font-weight:700; color:#cbd5e1;">Buku Nasabah Aktif:</label>
+                    <select id="customerSwitcherSelect" class="customer-select-box" onchange="switchActiveCustomer(this.value)"></select>
+                    <button type="button" class="btn btn-gold" style="padding:6px 11px; font-size:11.5px;" onclick="openAddCustomerModal()">
+                        + Tambah Nasabah
+                    </button>
+                </div>
+
+                <div>
+                    <div class="consolidated-chip" onclick="openManageCustomersModal()" title="Klik untuk melihat rincian saldo semua nasabah">
+                        <span>Total Aset Semua Nasabah (<strong id="totalCustCount" style="color:#fcd34d; margin:0;">1</strong>):</span>
+                        <strong id="consolidatedTotalDisplay" class="mono">Rp 0</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Header cetak -->
+        <div class="print-only-banner">
+            <h2>UNTALXUNTUL BANK — REKENING KORAN RESMI (e-STATEMENT)</h2>
+            <p id="printCustomerLine" style="font-size:12.5px; margin-top:4px;"></p>
+            <p id="printTimestampLine" style="font-size:11px; color:#475569; margin-top:2px;"></p>
+        </div>
+
+        <main class="main-wrap">
+            <section class="dashboard-top-grid">
+                <div class="virtual-card">
+                    <div class="vc-header">
+                        <div>
+                            <div class="emv-chip"></div>
+                            <div class="vc-bank-tag" id="vcBookTitle">UNTALXUNTUL BANK</div>
+                            <div class="vc-acc-row">
+                                <span class="vc-acc-num mono" id="vcAccountNumber">-</span>
+                                <button type="button" class="ghost-pill-btn no-print" onclick="copyCurrentAccount()">Salin</button>
+                            </div>
+                        </div>
+                        <button type="button" class="ghost-pill-btn no-print" id="btnToggleMask" onclick="toggleBalanceMask()">
+                            Sembunyikan Saldo
+                        </button>
+                    </div>
+
+                    <div class="vc-balance-area">
+                        <div class="vc-balance-title" id="vcBalanceCaption">Sisa Saldo Akhir (Catatan Buku Asli)</div>
+                        <div class="vc-balance-num mono" id="vcBalanceAmount">Rp 0</div>
+                    </div>
+
+                    <div class="vc-footer">
+                        <div>
+                            <span style="display:block; font-size:10px; color:#94a3b8;">NAMA NASABAH</span>
+                            <strong id="vcCustomerOwner">-</strong>
+                        </div>
+                        <div style="text-align:right;">
+                            <span style="display:block; font-size:10px; color:#94a3b8;">STATUS REKENING</span>
+                            <strong style="color:#6ee7b7;" id="vcTxCountBadge">AKTIF</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="summary-card">
+                    <div class="kpi-row">
+                        <div class="kpi-tile cr">
+                            <div class="kpi-label">Total Dana Masuk (CR)</div>
+                            <div class="kpi-val mono" id="kpiCrTotal">Rp 0</div>
+                            <div class="kpi-hint" id="kpiCrCount">0 transaksi setoran</div>
+                        </div>
+                        <div class="kpi-tile db">
+                            <div class="kpi-label">Total Dana Keluar (DB)</div>
+                            <div class="kpi-val mono" id="kpiDbTotal">Rp 0</div>
+                            <div class="kpi-hint" id="kpiDbCount">0 transaksi penarikan</div>
+                        </div>
+                        <div class="kpi-tile audit">
+                            <div class="kpi-label">Selisih Audit Sistem</div>
+                            <div class="kpi-val mono" id="kpiAuditDiff">Rp 0</div>
+                            <div class="kpi-hint" id="kpiAuditHint">Catatan asli vs kalkulasi murni</div>
+                        </div>
+                    </div>
+
+                    <div class="calc-mode-strip no-print">
+                        <div>
+                            <div style="font-size:11.5px; font-weight:800; color:var(--navy-900);">Mode Perhitungan Saldo:</div>
+                            <div style="font-size:11px; color:var(--slate-500);" id="calcModeDesc">Menampilkan kolom Sisa sesuai buku catatan asli.</div>
+                        </div>
+                        <div class="segmented-group">
+                            <button type="button" id="segOriginalBtn" class="seg-btn active" onclick="setCalcMode('original')">
+                                Catatan Asli (Buku)
+                            </button>
+                            <button type="button" id="segAuditBtn" class="seg-btn" onclick="setCalcMode('audit')">
+                                Audit Kalkulasi Sistem
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="action-bar no-print">
+                        <button type="button" id="btnAddCr" class="btn btn-emerald" onclick="openTransactionModal('CR')">
+                            + Setoran (CR)
+                        </button>
+                        <button type="button" id="btnAddDb" class="btn btn-rose" onclick="openTransactionModal('DB')">
+                            - Penarikan (DB)
+                        </button>
+                        <button type="button" id="btnRecalc" class="btn btn-gold" onclick="recalculateCustomerBalances()">
+                            Rekalkulasi Saldo
+                        </button>
+                        <button type="button" class="btn" onclick="exportCustomerCSV()">
+                            Ekspor CSV
+                        </button>
+                        <button type="button" class="btn btn-navy" onclick="window.print()">
+                            Cetak e-Statement
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel-card no-print">
+                <div class="panel-head">
+                    <div>
+                        <h2 class="panel-title" id="chartPanelTitle">Grafik Pergerakan Saldo</h2>
+                        <p class="panel-sub">Visualisasi tren saldo berdasarkan mode perhitungan yang aktif.</p>
+                    </div>
+                </div>
+                <div class="chart-container" id="svgChartContainer"></div>
+            </section>
+
+            <section class="panel-card">
+                <div class="panel-head">
+                    <div>
+                        <h2 class="panel-title" id="ledgerPanelTitle">Mutasi Rekening Koran</h2>
+                        <p class="panel-sub">Klik baris mana pun untuk membuka Bukti Transaksi Digital (e-Receipt) beserta stempel operator.</p>
+                    </div>
+
+                    <div class="filter-bar no-print">
+                        <input type="text" id="txSearchInput" class="input-light" placeholder="Cari keterangan / operator..." oninput="renderDashboard()">
+                        <select id="txFlowFilter" class="select-light" onchange="renderDashboard()">
+                            <option value="ALL">Semua Jenis (CR &amp; DB)</option>
+                            <option value="CR">Dana Masuk (CR)</option>
+                            <option value="DB">Dana Keluar (DB)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="ledger-table-mobile">
+                        <thead>
+                            <tr>
+                                <th style="width:44px;">No</th>
+                                <th>Tanggal</th>
+                                <th>Keterangan &amp; Jejak Operator</th>
+                                <th class="right">Masuk (CR)</th>
+                                <th class="right">Keluar (DB)</th>
+                                <th class="right" id="colBalanceTitle">Sisa Saldo</th>
+                                <th class="center no-print">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ledgerTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel-card no-print">
+                <div class="panel-head">
+                    <div>
+                        <h2 class="panel-title">Jejak Audit Keuangan (Audit Trail)</h2>
+                        <p class="panel-sub">Dicatat oleh server: setiap login, perubahan transaksi, nasabah, dan pengaturan keamanan.</p>
+                    </div>
+
+                    <div class="filter-bar">
+                        <select id="auditCustomerFilter" class="select-light" onchange="renderAuditLog()">
+                            <option value="ALL">Semua Rekening Nasabah</option>
+                        </select>
+                        <input type="text" id="auditSearchInput" class="input-light" placeholder="Filter operator / aktivitas..." oninput="renderAuditLog()">
+                        <button type="button" class="btn" onclick="exportAuditLogCSV()">Ekspor Audit CSV</button>
+                        <button type="button" id="btnBackupJson" class="btn" onclick="exportFullBackupJSON()">Backup JSON</button>
+                    </div>
+                </div>
+
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Waktu (WIB)</th>
+                                <th>Operator / Pengguna</th>
+                                <th>Metode Login</th>
+                                <th>Rekening Nasabah</th>
+                                <th>Aksi</th>
+                                <th>Detail Aktivitas</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auditTableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL 1: TAMBAH / EDIT TRANSAKSI -->
+    <div id="txModal" class="modal-overlay hidden">
+        <div class="modal-card fade-up">
+            <div class="modal-head">
+                <h3 class="modal-title" id="txModalHeader">Tambah Mutasi Baru</h3>
+                <button type="button" class="modal-close" onclick="closeModal('txModal')">✕</button>
+            </div>
+            <form onsubmit="saveTransactionForm(event)">
+                <input type="hidden" id="txEditId">
+
+                <div class="two-col">
+                    <div class="field-row">
+                        <label class="field-lbl" for="txFlowSelect">Jenis Mutasi</label>
+                        <select id="txFlowSelect" class="field-input" required>
+                            <option value="CR">Dana Masuk / Setoran (CR)</option>
+                            <option value="DB">Dana Keluar / Penarikan (DB)</option>
+                        </select>
+                    </div>
+                    <div class="field-row">
+                        <label class="field-lbl" for="txIsoDate">Tanggal Kalender</label>
+                        <input type="date" id="txIsoDate" class="field-input" required oninput="syncDisplayDateFromIso()">
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="field-row">
+                        <label class="field-lbl" for="txDisplayDateInput">Teks Tanggal di Laporan</label>
+                        <input type="text" id="txDisplayDateInput" class="field-input" maxlength="40" placeholder="Contoh: 11 Desember 2026" required>
+                    </div>
+                    <div id="txInsertPosGroup" class="field-row">
+                        <label class="field-lbl" for="txInsertPosSelect">Posisi Baris</label>
+                        <select id="txInsertPosSelect" class="field-input">
+                            <option value="END">Paling Bawah (Terbaru)</option>
+                            <option value="START">Paling Atas (Baris 1)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <label class="field-lbl" for="txDescInput">Keterangan Transaksi</label>
+                    <input type="text" id="txDescInput" class="field-input" maxlength="120" placeholder="Contoh: Tabungan PAMPAM / Ambil / Setoran" required>
+                </div>
+
+                <div class="two-col">
+                    <div class="field-row">
+                        <label class="field-lbl" for="txAmountInput">Nominal (Rp)</label>
+                        <input type="number" id="txAmountInput" class="field-input mono" min="0" step="100" required>
+                    </div>
+                    <div class="field-row">
+                        <label class="field-lbl" for="txRecordedInput">Sisa Catatan (Opsional)</label>
+                        <input type="number" id="txRecordedInput" class="field-input mono" step="100" placeholder="Otomatis jika kosong">
+                    </div>
+                </div>
+
+                <div class="field-row" style="background:var(--gold-50); border:1px solid var(--gold-100); padding:9px 11px; border-radius:9px;">
+                    <label style="display:flex; align-items:flex-start; gap:8px; font-size:11.5px; cursor:pointer;">
+                        <input type="checkbox" id="txCascadeCheck" checked style="margin-top:2px;">
+                        <span><strong>Hitung ulang sisa saldo baris berikutnya secara berantai</strong> agar saldo akhir langsung terbarui.</span>
+                    </label>
+                </div>
+
+                <div class="modal-foot">
+                    <button type="button" class="btn" onclick="closeModal('txModal')">Batal</button>
+                    <button type="submit" class="btn btn-emerald">Simpan Mutasi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: TAMBAH / EDIT NASABAH -->
+    <div id="customerFormModal" class="modal-overlay hidden">
+        <div class="modal-card fade-up">
+            <div class="modal-head">
+                <h3 class="modal-title" id="custFormTitle">+ Tambah Nasabah Baru</h3>
+                <button type="button" class="modal-close" onclick="closeModal('customerFormModal')">✕</button>
+            </div>
+            <form onsubmit="saveCustomerForm(event)">
+                <input type="hidden" id="custEditId">
+
+                <div class="field-row">
+                    <label class="field-lbl" for="custFullNameInput">Nama Lengkap Nasabah *</label>
+                    <input type="text" id="custFullNameInput" class="field-input" maxlength="80" placeholder="Contoh: Siti Rahmawati" required>
+                </div>
+
+                <div class="two-col">
+                    <div class="field-row">
+                        <label class="field-lbl" for="custBookTitleInput">Nama Buku Tabungan *</label>
+                        <input type="text" id="custBookTitleInput" class="field-input" maxlength="80" placeholder="Contoh: Tabungan Siti" required>
+                    </div>
+                    <div class="field-row">
+                        <label class="field-lbl" for="custAccountNumInput">Nomor Rekening *</label>
+                        <input type="text" id="custAccountNumInput" class="field-input mono" maxlength="30" required>
+                    </div>
+                </div>
+
+                <div id="custInitialBalanceGroup" class="field-row">
+                    <label class="field-lbl" for="custInitialBalInput">Setoran Saldo Awal (Rp)</label>
+                    <input type="number" id="custInitialBalInput" class="field-input mono" min="0" step="1000" value="0">
+                </div>
+
+                <div class="two-col">
+                    <div class="field-row">
+                        <label class="field-lbl" for="custUserIdInput">User ID Login Nasabah *</label>
+                        <input type="text" id="custUserIdInput" class="field-input mono" maxlength="30" placeholder="contoh: siti2026" autocapitalize="none" required>
+                    </div>
+                    <div class="field-row">
+                        <label class="field-lbl" for="custPasswordInput">Password Login Nasabah</label>
+                        <input type="text" id="custPasswordInput" class="field-input mono" maxlength="60" placeholder="minimal 6 karakter" autocomplete="off">
+                        <span class="field-hint" id="custPasswordHint">Wajib diisi untuk nasabah baru.</span>
+                    </div>
+                </div>
+
+                <div class="modal-foot">
+                    <button type="button" class="btn" onclick="closeModal('customerFormModal')">Batal</button>
+                    <button type="submit" class="btn btn-gold">Simpan Data Nasabah</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: MANAJEMEN NASABAH -->
+    <div id="manageCustomersModal" class="modal-overlay hidden">
+        <div class="modal-card wide fade-up">
+            <div class="modal-head">
+                <h3 class="modal-title">Manajemen Nasabah &amp; Portofolio</h3>
+                <button type="button" class="modal-close" onclick="closeModal('manageCustomersModal')">✕</button>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:var(--navy-900); color:var(--white); padding:13px 15px; border-radius:13px; margin-bottom:12px;">
+                <div>
+                    <div style="font-size:10.5px; color:var(--slate-300);">TOTAL ASET KONSOLIDASI SELURUH NASABAH</div>
+                    <div id="modalConsolidatedTotal" class="mono" style="font-size:20px; font-weight:900; color:#34d399;">Rp 0</div>
+                </div>
+                <button type="button" class="btn btn-gold" onclick="closeModal('manageCustomersModal'); openAddCustomerModal();">
+                    + Tambah Nasabah Baru
+                </button>
+            </div>
+
+            <div id="customersListContainer" style="max-height:340px; overflow-y:auto;"></div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-navy" onclick="closeModal('manageCustomersModal')">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: BUKTI TRANSAKSI DIGITAL -->
+    <div id="receiptModal" class="modal-overlay hidden">
+        <div class="modal-card fade-up">
+            <div class="modal-head">
+                <h3 class="modal-title">Bukti Transaksi Digital (e-Receipt)</h3>
+                <button type="button" class="modal-close" onclick="closeModal('receiptModal')">✕</button>
+            </div>
+
+            <div class="receipt-box">
+                <div style="text-align:center; padding-bottom:10px; border-bottom:1px dashed var(--slate-300); margin-bottom:8px;">
+                    <div style="font-size:10.5px; font-weight:800; color:var(--emerald-600); letter-spacing:0.06em;">UNTALXUNTUL BANK • TRANSAKSI SAH</div>
+                    <div id="rcpNominal" class="mono" style="font-size:22px; font-weight:900; color:var(--navy-900); margin-top:3px;">Rp 0</div>
+                    <div id="rcpFlowText" style="font-size:11.5px; color:var(--slate-500); margin-top:1px;">Dana Masuk (CR)</div>
+                </div>
+
+                <div class="rcp-line"><span class="rcp-k">No. Referensi</span><span class="rcp-v mono" id="rcpRefId">-</span></div>
+                <div class="rcp-line"><span class="rcp-k">Nasabah / Rekening</span><span class="rcp-v" id="rcpCustInfo">-</span></div>
+                <div class="rcp-line"><span class="rcp-k">Tanggal Transaksi</span><span class="rcp-v" id="rcpDateText">-</span></div>
+                <div class="rcp-line"><span class="rcp-k">Keterangan</span><span class="rcp-v" id="rcpDescText">-</span></div>
+                <div class="rcp-line"><span class="rcp-k">Sisa Saldo Tercatat</span><span class="rcp-v mono" id="rcpBalText">-</span></div>
+                <div class="rcp-line"><span class="rcp-k">Stempel Operator</span><span class="rcp-v" id="rcpAuditText" style="color:#b45309;">-</span></div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn" onclick="copyReceiptToClipboard()">Salin Resi</button>
+                <button type="button" class="btn btn-navy" onclick="closeModal('receiptModal')">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: KEAMANAN & OPERATOR -->
+    <div id="securityModal" class="modal-overlay hidden">
+        <div class="modal-card fade-up">
+            <div class="modal-head">
+                <h3 class="modal-title">Pengaturan Keamanan &amp; Operator</h3>
+                <button type="button" class="modal-close" onclick="closeModal('securityModal')">✕</button>
+            </div>
+
+            <div class="field-row">
+                <label class="field-lbl">Daftar Operator PIN (Dropdown Login)</label>
+                <div id="operatorChipList" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="newOperatorField" class="field-input" maxlength="40" placeholder="Tambah nama operator baru...">
+                    <button type="button" class="btn btn-emerald" onclick="addOperatorOption()">+ Tambah</button>
+                </div>
+            </div>
+
+            <hr style="border:none; border-top:1px solid var(--slate-200); margin:12px 0;">
+
+            <form onsubmit="saveSecuritySettings(event)">
+                <div class="two-col">
+                    <div class="field-row">
+                        <label class="field-lbl" for="secPinInput">PIN Utama Baru (6 Digit)</label>
+                        <input type="password" id="secPinInput" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" class="field-input mono" placeholder="Kosong = tidak diganti" autocomplete="off">
+                    </div>
+                    <div class="field-row">
+                        <label class="field-lbl" for="secAltPinInput">PIN Cadangan Baru (6 Digit)</label>
+                        <input type="password" id="secAltPinInput" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" class="field-input mono" placeholder="Kosong = tidak diganti" autocomplete="off">
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <label class="field-lbl" for="secAdminPassInput">Password Baru Admin Utama (User ID: admin)</label>
+                    <input type="password" id="secAdminPassInput" class="field-input mono" minlength="6" placeholder="Kosong = tidak diganti" autocomplete="new-password">
+                    <span class="field-hint">PIN dan password tersimpan terenkripsi (hash) di server, sehingga tidak bisa ditampilkan kembali.</span>
+                </div>
+
+                <div class="modal-foot">
+                    <button type="button" class="btn" onclick="closeModal('securityModal')">Tutup</button>
+                    <button type="submit" class="btn btn-navy">Simpan Keamanan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toastArea" class="toast-container"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>

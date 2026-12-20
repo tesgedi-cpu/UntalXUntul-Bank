@@ -6,7 +6,7 @@
    SEKALI SAJA, lalu simpan ke GitHub. Semua perangkat otomatis terhubung.
    (URL ini boleh publik: tanpa login yang benar, server tidak memberi data.)
 ========================================================================= */
-const API_URL = '';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwNTDADPSFWKFH1YIzEF_D6pZrz9i6-tAA8q_8pLYntRDCcbIfwCvEpWBDtPocns_E/exec';
 const POLL_MS = 30000; // cek pembaruan otomatis setiap 30 detik
 
 const STORAGE_KEYS = {
